@@ -1,0 +1,260 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no" />
+  <title>Tiny Heathrow — Living Model of London Heathrow (LHR / EGLL)</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <canvas id="c"></canvas>
+
+  <!-- Top-left floating control panel (Home + drill-down subviews) -->
+  <aside id="side" class="panel side" aria-label="Tiny Heathrow controls">
+    <!-- HOME VIEW -->
+    <div id="view-home" class="view active">
+      <div class="head">
+        <h1>Tiny Heathrow</h1>
+        <span class="pill live-pill" id="liveBadge" title="Simulated Heathrow schedule · Live ADS-B ready">
+          <i class="dot"></i><span id="liveBadgeText">sim</span>
+        </span>
+      </div>
+      <p class="intro">
+        A tiny, living model of Heathrow. Aircraft, routes, weather and day/night — click an aircraft to inspect.
+      </p>
+
+      <div class="nav-list">
+        <button class="nav-row" data-go="flights">
+          <span class="nav-label">Flights</span>
+          <span class="nav-meta" id="homeFlightCounts">0 airborne · 0 ground</span>
+          <span class="chev">›</span>
+        </button>
+        <button class="nav-row" data-go="runways">
+          <span class="nav-label">Runways</span>
+          <span class="nav-meta tabular" id="homeRwySummary">↓ 27L ↑ 27R</span>
+          <span class="chev">›</span>
+        </button>
+        <button class="nav-row" data-go="display">
+          <span class="nav-label">Display</span>
+          <span class="nav-meta"></span>
+          <span class="chev">›</span>
+        </button>
+        <button class="nav-row" data-go="sources">
+          <span class="nav-label">Sources</span>
+          <span class="nav-meta"></span>
+          <span class="chev">›</span>
+        </button>
+      </div>
+
+      <div class="info-rows">
+        <div class="info-row">
+          <span class="info-label">Weather</span>
+          <span class="info-val tabular" id="homeWeather">11° · Partly cloudy · 250°/13 kt</span>
+        </div>
+        <div class="info-row">
+          <span class="info-label">Local time</span>
+          <span class="info-val tabular" id="homeClock">--:--</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- FLIGHTS SUBVIEW -->
+    <div id="view-flights" class="view">
+      <div class="subhead">
+        <button class="back-btn" data-go="home" aria-label="Back">‹</button>
+        <h2>Flights</h2>
+      </div>
+      <div class="seg-tabs" id="flightsTabs">
+        <button class="seg-btn active" data-ftab="arr">Approaching</button>
+        <button class="seg-btn" data-ftab="dep">Departing</button>
+        <button class="seg-btn" data-ftab="gnd">Ground</button>
+      </div>
+      <input id="flightFilter" class="search-inp" type="search" placeholder="Filter callsign, airline, city…" autocomplete="off" />
+      <div id="flightsList" class="scroll-list"></div>
+    </div>
+
+    <!-- RUNWAYS SUBVIEW -->
+    <div id="view-runways" class="view">
+      <div class="subhead">
+        <button class="back-btn" data-go="home" aria-label="Back">‹</button>
+        <h2>Runways</h2>
+      </div>
+      <div class="ctrl-block">
+        <div class="ctrl-label">Operating Mode</div>
+        <div class="seg-group" id="rwyModeSeg">
+          <button class="seg-opt active" data-rmode="w1">↓27L ↑27R</button>
+          <button class="seg-opt" data-rmode="w2">↓27R ↑27L</button>
+          <button class="seg-opt" data-rmode="e1">↓09L ↑09R</button>
+        </div>
+      </div>
+      <div id="runwaysList" class="rwy-list"></div>
+    </div>
+
+    <!-- DISPLAY SUBVIEW -->
+    <div id="view-display" class="view">
+      <div class="subhead">
+        <button class="back-btn" data-go="home" aria-label="Back">‹</button>
+        <h2>Display</h2>
+      </div>
+
+      <div class="ctrl-block">
+        <div class="ctrl-label">Light</div>
+        <div class="seg-group" id="lightSeg">
+          <button class="seg-opt" data-light="auto">Auto</button>
+          <button class="seg-opt active" data-light="day">Day</button>
+          <button class="seg-opt" data-light="night">Night</button>
+        </div>
+      </div>
+
+      <div class="ctrl-block">
+        <div class="ctrl-label">Clouds</div>
+        <div class="seg-group" id="cloudSeg">
+          <button class="seg-opt" data-clouds="weather">Weather</button>
+          <button class="seg-opt active" data-clouds="edge">Edge</button>
+          <button class="seg-opt" data-clouds="off">Off</button>
+        </div>
+      </div>
+
+      <div class="toggle-list">
+        <label class="toggle-row">
+          <span>TV Mode</span>
+          <input type="checkbox" id="togTv" />
+          <span class="switch"></span>
+        </label>
+        <label class="toggle-row">
+          <span>Show callsigns</span>
+          <input type="checkbox" id="togCallsigns" checked />
+          <span class="switch"></span>
+        </label>
+        <label class="toggle-row">
+          <span>Flight trails</span>
+          <input type="checkbox" id="togTrails" />
+          <span class="switch"></span>
+        </label>
+      </div>
+
+      <div class="ctrl-block">
+        <div class="ctrl-label">Rotate</div>
+        <div class="seg-group">
+          <button class="seg-opt" id="btnRotL" title="Rotate counter-clockwise">⟲</button>
+          <button class="seg-opt" id="btnRotR" title="Rotate clockwise">⟳</button>
+          <button class="seg-opt" id="btnResetCam" title="Reset camera view">⌂</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- SOURCES SUBVIEW -->
+    <div id="view-sources" class="view">
+      <div class="subhead">
+        <button class="back-btn" data-go="home" aria-label="Back">‹</button>
+        <h2>Sources</h2>
+      </div>
+      <div class="sources-copy">
+        <p><strong>Map, buildings &amp; airfield geometry:</strong><br />
+          <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a> (ODbL).
+        </p>
+        <p><strong>Traffic &amp; aircraft data (MVP):</strong><br />
+          Realistic simulated London Heathrow (EGLL) traffic following real OSM taxiways, runways, and Terminal 2–5 stands. Architecture ready for live ADS-B (<span class="mono">adsb.fi</span> / <span class="mono">adsb.lol</span>) integration.
+        </p>
+        <p><strong>Weather:</strong><br />
+          Live London weather via <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a> (with offline fallback).
+        </p>
+        <p><strong>Highway cars &amp; rail:</strong><br />
+          Decorative ambient traffic along M25, M4, A4 Bath Rd, A30, and the Heathrow Express rail corridor.
+        </p>
+        <p class="muted-note">
+          Inspired by Tiny Schiphol and Tiny SFO. Note: UK radio laws restrict rebroadcasting live Heathrow ATC audio streams.
+        </p>
+      </div>
+    </div>
+  </aside>
+
+  <!-- AIRCRAFT DETAIL CARD (replaces .side when an aircraft is selected) -->
+  <aside id="card" class="panel card hidden" aria-label="Selected aircraft details">
+    <div class="card-head">
+      <div class="card-title">
+        <span class="bar-dot" id="cardColorDot"></span>
+        <strong id="cardCallsign">BA117 · BAW117</strong>
+      </div>
+      <div class="card-head-r">
+        <span class="status-pill" id="cardStatus">Taxiing</span>
+        <button class="close-btn" id="btnCloseCard" aria-label="Close">✕</button>
+      </div>
+    </div>
+
+    <div class="plane-preview-wrap">
+      <canvas id="cPlane"></canvas>
+    </div>
+
+    <div class="route-box">
+      <div class="route-end">
+        <strong id="cardOrigCode">LHR</strong>
+        <span id="cardOrigCity">London</span>
+      </div>
+      <div class="route-plane">✈</div>
+      <div class="route-end right">
+        <strong id="cardDestCode">JFK</strong>
+        <span id="cardDestCity">New York</span>
+      </div>
+    </div>
+
+    <div class="dl-section">
+      <div class="dl-heading">Flight</div>
+      <dl class="dl-grid">
+        <dt>Airline</dt><dd id="cardAirline">British Airways</dd>
+        <dt>Altitude</dt><dd class="tabular" id="cardAlt">ground</dd>
+        <dt>Speed</dt><dd class="tabular" id="cardSpd">14 kt</dd>
+        <dt>Vertical rate</dt><dd class="tabular" id="cardVrate">0 ft/min</dd>
+        <dt>Squawk</dt><dd class="tabular" id="cardSquawk">4621</dd>
+      </dl>
+    </div>
+
+    <div class="dl-section">
+      <div class="dl-heading">Aircraft</div>
+      <dl class="dl-grid">
+        <dt>Model</dt><dd id="cardModel">B77W</dd>
+        <dt>Registration</dt><dd class="tabular" id="cardReg">G-STBA</dd>
+        <dt>Age</dt><dd class="tabular" id="cardAge">11 yr</dd>
+        <dt>Operator</dt><dd id="cardOwner">British Airways</dd>
+      </dl>
+    </div>
+
+    <div class="card-actions">
+      <button class="act-btn" id="btnFollow">Follow</button>
+      <button class="act-btn" id="btnSound">🔊 Sound</button>
+      <span class="act-tag tabular" id="cardStandTag">T5A · 504</span>
+    </div>
+
+    <div class="card-foot">
+      <span id="cardSeen">updated live (sim)</span>
+      <span>EGLL · SIM</span>
+    </div>
+  </aside>
+
+  <!-- RIGHT-HAND FLIGHT BOARD -->
+  <aside id="board" class="panel board" aria-label="Heathrow live flight board">
+    <div class="board-head">
+      <h2>Heathrow</h2>
+      <span class="pill live-pill">
+        <i class="dot"></i><span>sim</span>
+      </span>
+    </div>
+    <div class="board-tabs" id="boardTabs">
+      <button class="board-tab active" data-btab="arr">Arrivals</button>
+      <button class="board-tab" data-btab="dep">Departures</button>
+    </div>
+    <div class="board-cols">
+      <span>FLIGHT</span>
+      <span id="boardDirCol">FROM</span>
+      <span class="right">STATUS</span>
+    </div>
+    <div id="boardRows" class="board-rows"></div>
+    <div class="board-foot">
+      Simulated Heathrow traffic; live ADS-B integration coming next.
+    </div>
+  </aside>
+
+  <script src="data.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
